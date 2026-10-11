@@ -1,0 +1,4 @@
+[[permission]]
+identifier = "allow-set-auto-start"
+description = "Read and write the Windows startup entry, and open a real folder"
+commands.allow = ["set_auto_start", "auto_start_enabled", "pick_folder", "read_folder", "scan_folder", "hash_files", "transfer_files", "undo_transfers", "watch_folders", "disk_dirty"]
