@@ -1,0 +1,794 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark light" />
+    <title>Canopy — Real desktop fences for Windows</title>
+    <meta
+      name="description"
+      content="Organize Windows desktop shortcuts, folders, and pinboards into glass fences anchored directly on your wallpaper. Win+D safe, native shell menus, and preview-first Auto-Sort."
+    />
+    <meta property="og:title" content="Canopy — Real desktop fences for Windows" />
+    <meta
+      property="og:description"
+      content="A lightweight Windows desktop companion built with Tauri v2, Rust, and React. Persistent Win+D-safe fences, native icons and context menus, Peek & Privacy overlays, and undoable Auto-Sort."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://eect13.github.io/canopy/" />
+    <meta property="og:image" content="https://eect13.github.io/canopy/icon.png" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <link rel="icon" type="image/png" href="./icon.png" />
+    <style>
+      :root {
+        --bg-dark: #12140e;
+        --surface-dark: #1a1e16;
+        --surface-2-dark: #23281d;
+        --fg-dark: #f2eee4;
+        --muted-dark: #a6a092;
+        --line-dark: #2e3427;
+        --accent-dark: #d7e56a;
+        --accent-ink-dark: #1a2208;
+        --accent-soft-dark: rgba(215, 229, 106, 0.12);
+        --shadow-dark: 0 18px 48px rgba(0, 0, 0, 0.42);
+
+        --bg-light: #f6f6f1;
+        --surface-light: #ffffff;
+        --surface-2-light: #ecece3;
+        --fg-light: #181b14;
+        --muted-light: #565c4e;
+        --line-light: #d7d9ce;
+        --accent-light: #55660e;
+        --accent-ink-light: #f7f8f0;
+        --accent-soft-light: rgba(85, 102, 14, 0.1);
+        --shadow-light: 0 14px 36px rgba(24, 27, 20, 0.08);
+
+        --bg: var(--bg-dark);
+        --surface: var(--surface-dark);
+        --surface-2: var(--surface-2-dark);
+        --fg: var(--fg-dark);
+        --muted: var(--muted-dark);
+        --line: var(--line-dark);
+        --accent: var(--accent-dark);
+        --accent-ink: var(--accent-ink-dark);
+        --accent-soft: var(--accent-soft-dark);
+        --shadow: var(--shadow-dark);
+
+        color-scheme: dark light;
+      }
+
+      @media (prefers-color-scheme: light) {
+        :root {
+          --bg: var(--bg-light);
+          --surface: var(--surface-light);
+          --surface-2: var(--surface-2-light);
+          --fg: var(--fg-light);
+          --muted: var(--muted-light);
+          --line: var(--line-light);
+          --accent: var(--accent-light);
+          --accent-ink: var(--accent-ink-light);
+          --accent-soft: var(--accent-soft-light);
+          --shadow: var(--shadow-light);
+        }
+      }
+
+      @supports (color: light-dark(white, black)) {
+        :root {
+          --bg: light-dark(var(--bg-light), var(--bg-dark));
+          --surface: light-dark(var(--surface-light), var(--surface-dark));
+          --surface-2: light-dark(var(--surface-2-light), var(--surface-2-dark));
+          --fg: light-dark(var(--fg-light), var(--fg-dark));
+          --muted: light-dark(var(--muted-light), var(--muted-dark));
+          --line: light-dark(var(--line-light), var(--line-dark));
+          --accent: light-dark(var(--accent-light), var(--accent-dark));
+          --accent-ink: light-dark(var(--accent-ink-light), var(--accent-ink-dark));
+          --accent-soft: light-dark(var(--accent-soft-light), var(--accent-soft-dark));
+        }
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html {
+        scroll-behavior: smooth;
+        accent-color: var(--accent);
+      }
+
+      body {
+        margin: 0;
+        font-family: "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, sans-serif;
+        background: var(--bg);
+        color: var(--fg);
+        line-height: 1.55;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      a {
+        color: inherit;
+        text-decoration: none;
+      }
+
+      a:focus-visible,
+      button:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+      }
+
+      .wrap {
+        width: 100%;
+        max-width: 1040px;
+        margin: 0 auto;
+        padding: 0 24px;
+      }
+
+      header {
+        position: sticky;
+        top: 0;
+        z-index: 20;
+        backdrop-filter: blur(12px);
+        background: color-mix(in srgb, var(--bg) 88%, transparent);
+        border-bottom: 1px solid var(--line);
+      }
+
+      .nav {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        height: 60px;
+        gap: 16px;
+      }
+
+      .brand {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        font-weight: 650;
+        font-size: 16px;
+        letter-spacing: -0.015em;
+      }
+
+      .brand img {
+        width: 28px;
+        height: 28px;
+        border-radius: 7px;
+        display: block;
+      }
+
+      .nav-links {
+        display: flex;
+        align-items: center;
+        gap: 20px;
+        font-size: 13.5px;
+        color: var(--muted);
+      }
+
+      .nav-links a:hover {
+        color: var(--fg);
+      }
+
+      .nav-cta {
+        display: inline-flex;
+        align-items: center;
+        height: 34px;
+        padding: 0 14px;
+        border-radius: 8px;
+        background: var(--accent);
+        color: var(--accent-ink);
+        font-size: 13px;
+        font-weight: 600;
+      }
+
+      .nav-cta:hover {
+        opacity: 0.92;
+      }
+
+      /* Hero */
+      .hero {
+        padding: 64px 0 40px;
+        text-align: center;
+      }
+
+      .hero-icon {
+        width: 72px;
+        height: 72px;
+        margin: 0 auto 20px;
+        border-radius: 18px;
+        box-shadow: var(--shadow);
+        display: block;
+      }
+
+      h1 {
+        margin: 0 auto 14px;
+        max-width: 680px;
+        font-size: clamp(2.1rem, 5vw, 3.25rem);
+        line-height: 1.08;
+        letter-spacing: -0.03em;
+        font-weight: 700;
+      }
+
+      .lead {
+        margin: 0 auto 26px;
+        max-width: 580px;
+        font-size: clamp(1rem, 1.8vw, 1.12rem);
+        color: var(--muted);
+      }
+
+      .cta-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+      }
+
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        height: 44px;
+        padding: 0 20px;
+        border-radius: 10px;
+        font-size: 14px;
+        font-weight: 600;
+        border: 1px solid transparent;
+        transition: opacity 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+      }
+
+      .btn-primary {
+        background: var(--accent);
+        color: var(--accent-ink);
+      }
+
+      .btn-primary:hover {
+        opacity: 0.92;
+      }
+
+      .btn-secondary {
+        background: var(--surface);
+        color: var(--fg);
+        border-color: var(--line);
+      }
+
+      .btn-secondary:hover {
+        border-color: var(--accent);
+      }
+
+      .meta-line {
+        margin: 18px auto 0;
+        font-size: 12.5px;
+        color: var(--muted);
+      }
+
+      /* Desktop Mock */
+      .preview-section {
+        padding: 12px 0 56px;
+      }
+
+      .desk-frame {
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        overflow: hidden;
+        box-shadow: var(--shadow);
+        background:
+          radial-gradient(ellipse at 18% 22%, rgba(215, 229, 106, 0.12), transparent 46%),
+          radial-gradient(ellipse at 82% 74%, rgba(92, 118, 86, 0.24), transparent 52%),
+          linear-gradient(155deg, #1b2218 0%, #121712 58%, #0f120e 100%);
+        padding: 20px;
+        position: relative;
+        color: #f2eee4;
+      }
+
+      .desk-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 14px;
+      }
+
+      .fence {
+        border: 1px solid rgba(255, 255, 255, 0.11);
+        border-radius: 11px;
+        background: rgba(18, 22, 15, 0.62);
+        backdrop-filter: blur(14px);
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+      }
+
+      .fence-sage {
+        background: rgba(34, 42, 22, 0.64);
+      }
+
+      .fence-dusk {
+        background: rgba(24, 30, 42, 0.62);
+      }
+
+      .fence-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 8px 12px;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+        font-size: 12px;
+        font-weight: 600;
+        letter-spacing: 0.01em;
+      }
+
+      .fence-meta {
+        font-size: 10.5px;
+        font-weight: 400;
+        color: rgba(242, 238, 228, 0.56);
+      }
+
+      .fence-body {
+        padding: 12px;
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 10px;
+      }
+
+      .fence-list {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        padding: 10px 12px;
+        font-size: 11.5px;
+        color: rgba(242, 238, 228, 0.88);
+      }
+
+      .fence-list-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 4px 6px;
+        border-radius: 6px;
+        background: rgba(255, 255, 255, 0.04);
+      }
+
+      .tile {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 5px;
+        text-align: center;
+        font-size: 10.5px;
+        color: rgba(242, 238, 228, 0.9);
+      }
+
+      .tile-box {
+        width: 30px;
+        height: 30px;
+        border-radius: 8px;
+        display: grid;
+        place-items: center;
+        font-size: 11px;
+        font-weight: 700;
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        background: rgba(255, 255, 255, 0.08);
+      }
+
+      .tb-sky { background: rgba(65, 132, 228, 0.35); }
+      .tb-lime { background: rgba(215, 229, 106, 0.25); color: #e8f1a1; }
+      .tb-amber { background: rgba(224, 178, 76, 0.3); }
+      .tb-slate { background: rgba(130, 145, 160, 0.28); }
+      .tb-coral { background: rgba(224, 138, 114, 0.28); }
+
+      .fence-tall {
+        grid-row: span 2;
+      }
+
+      .fence-wide {
+        grid-column: span 2;
+      }
+
+      .desk-taskbar {
+        margin-top: 16px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 7px 14px;
+        border-radius: 9px;
+        background: rgba(12, 15, 10, 0.72);
+        border: 1px solid rgba(255, 255, 255, 0.09);
+        font-size: 11px;
+        color: rgba(242, 238, 228, 0.72);
+      }
+
+      .desk-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+      }
+
+      .desk-dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 999px;
+        background: #d7e56a;
+      }
+
+      /* Sections */
+      section.block {
+        padding: 44px 0;
+        border-top: 1px solid var(--line);
+      }
+
+      .section-head {
+        margin-bottom: 24px;
+      }
+
+      .section-head h2 {
+        margin: 0 0 6px;
+        font-size: 1.55rem;
+        letter-spacing: -0.02em;
+        font-weight: 650;
+      }
+
+      .section-head p {
+        margin: 0;
+        color: var(--muted);
+        font-size: 14.5px;
+      }
+
+      .features-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 14px;
+      }
+
+      .card {
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        background: var(--surface);
+        padding: 20px;
+      }
+
+      .card h3 {
+        margin: 0 0 6px;
+        font-size: 15px;
+        font-weight: 600;
+      }
+
+      .card p {
+        margin: 0;
+        font-size: 13.5px;
+        color: var(--muted);
+        line-height: 1.5;
+      }
+
+      .shortcuts-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+      }
+
+      .shortcut {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 10px 14px;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        background: var(--surface);
+        font-size: 13.5px;
+      }
+
+      .shortcut span {
+        color: var(--muted);
+      }
+
+      kbd {
+        flex-shrink: 0;
+        padding: 2px 8px;
+        border-radius: 6px;
+        border: 1px solid var(--line);
+        background: var(--surface-2);
+        font-family: inherit;
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--fg);
+      }
+
+      .install-grid {
+        display: grid;
+        grid-template-columns: 1.2fr 0.8fr;
+        gap: 14px;
+      }
+
+      .install-list {
+        margin: 12px 0 0;
+        padding-left: 18px;
+        color: var(--muted);
+        font-size: 13.5px;
+      }
+
+      .install-list li + li {
+        margin-top: 6px;
+      }
+
+      footer {
+        border-top: 1px solid var(--line);
+        padding: 28px 0 40px;
+        color: var(--muted);
+        font-size: 13px;
+      }
+
+      .foot-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+
+      .foot-links {
+        display: flex;
+        align-items: center;
+        gap: 18px;
+      }
+
+      .foot-links a:hover {
+        color: var(--fg);
+      }
+
+      @media (max-width: 820px) {
+        .desk-grid,
+        .features-grid {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        .fence-tall,
+        .fence-wide {
+          grid-row: auto;
+          grid-column: auto;
+        }
+        .install-grid {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      @media (max-width: 580px) {
+        .nav-links a:not(.nav-cta) {
+          display: none;
+        }
+        .desk-grid,
+        .features-grid,
+        .shortcuts-grid {
+          grid-template-columns: 1fr;
+        }
+        .hero {
+          padding: 44px 0 28px;
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        html {
+          scroll-behavior: auto;
+        }
+        .btn {
+          transition: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="wrap nav">
+        <a class="brand" href="#">
+          <img src="./icon.png" alt="Canopy icon" />
+          <span>Canopy</span>
+        </a>
+        <nav class="nav-links" aria-label="Primary">
+          <a href="#features">Features</a>
+          <a href="#shortcuts">Shortcuts</a>
+          <a href="#install">Install</a>
+          <a href="https://github.com/eect13/canopy">GitHub</a>
+          <a class="nav-cta" href="https://github.com/eect13/canopy/releases/latest/download/Canopy_0.1.0_x64-setup.exe">
+            Download
+          </a>
+        </nav>
+      </div>
+    </header>
+
+    <main>
+      <section class="hero">
+        <div class="wrap">
+          <img class="hero-icon" src="./icon.png" alt="" width="72" height="72" />
+          <h1>Real desktop fences for Windows.</h1>
+          <p class="lead">
+            Organize shortcuts, live folders, and pinboards into calm glass fences anchored straight on your wallpaper —
+            staying visible on Win+D while keeping native Windows icons and context menus intact.
+          </p>
+          <div class="cta-row">
+            <a
+              class="btn btn-primary"
+              href="https://github.com/eect13/canopy/releases/latest/download/Canopy_0.1.0_x64-setup.exe"
+            >
+              Download for Windows (x64)
+            </a>
+            <a class="btn btn-secondary" href="https://github.com/eect13/canopy">View on GitHub</a>
+          </div>
+          <p class="meta-line">
+            Windows 10 / 11 (64-bit) &middot; v0.1.0 NSIS installer (~3 MB) &middot; Local-first &middot; Tauri v2 + Rust
+          </p>
+        </div>
+      </section>
+
+      <section class="preview-section" aria-label="Desktop layout preview">
+        <div class="wrap">
+          <div class="desk-frame">
+            <div class="desk-grid">
+              <div class="fence fence-tall">
+                <div class="fence-head">
+                  <span>Downloads</span>
+                  <span class="fence-meta">Folder &middot; 6 items</span>
+                </div>
+                <div class="fence-list">
+                  <div class="fence-list-row"><span>Invoices</span><span class="fence-meta">Folder</span></div>
+                  <div class="fence-list-row"><span>Notes.txt</span><span class="fence-meta">1 KB</span></div>
+                  <div class="fence-list-row"><span>Screenshot.png</span><span class="fence-meta">240 KB</span></div>
+                  <div class="fence-list-row"><span>Archive.zip</span><span class="fence-meta">4.2 MB</span></div>
+                  <div class="fence-list-row"><span>Setup.exe</span><span class="fence-meta">12 MB</span></div>
+                  <div class="fence-list-row"><span>Clip.mp4</span><span class="fence-meta">80 MB</span></div>
+                </div>
+              </div>
+
+              <div class="fence fence-sage">
+                <div class="fence-head">
+                  <span>Documents</span>
+                  <span class="fence-meta">Portal</span>
+                </div>
+                <div class="fence-body">
+                  <div class="tile"><div class="tile-box tb-amber">Dir</div><span>Projects</span></div>
+                  <div class="tile"><div class="tile-box tb-slate">Txt</div><span>Brief.txt</span></div>
+                  <div class="tile"><div class="tile-box tb-coral">Pdf</div><span>Tax.pdf</span></div>
+                </div>
+              </div>
+
+              <div class="fence">
+                <div class="fence-head">
+                  <span>Pinned</span>
+                  <span class="fence-meta">Pinboard</span>
+                </div>
+                <div class="fence-list">
+                  <div class="fence-list-row"><span>TODO.md</span><span class="fence-meta">Pinned</span></div>
+                  <div class="fence-list-row"><span>Specs</span><span class="fence-meta">Folder</span></div>
+                </div>
+              </div>
+
+              <div class="fence fence-dusk fence-wide">
+                <div class="fence-head">
+                  <span>Apps &amp; Tools</span>
+                  <span class="fence-meta">App Fence</span>
+                </div>
+                <div class="fence-body" style="grid-template-columns: repeat(6, minmax(0, 1fr))">
+                  <div class="tile"><div class="tile-box tb-sky">Br</div><span>Browser</span></div>
+                  <div class="tile"><div class="tile-box tb-sky">&lt;/&gt;</div><span>Code</span></div>
+                  <div class="tile"><div class="tile-box tb-slate">&gt;_</div><span>Terminal</span></div>
+                  <div class="tile"><div class="tile-box tb-amber">Fs</div><span>Explorer</span></div>
+                  <div class="tile"><div class="tile-box tb-lime">Ca</div><span>Calc</span></div>
+                  <div class="tile"><div class="tile-box tb-slate">Rb</div><span>Recycle</span></div>
+                </div>
+              </div>
+            </div>
+            <div class="desk-taskbar">
+              <span class="desk-badge"><span class="desk-dot"></span> Canopy running in tray &middot; Win+D safe</span>
+              <span>Display 1 &middot; 3840 &times; 2160</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="block" id="features">
+        <div class="wrap">
+          <div class="section-head">
+            <h2>Built for how Windows actually works</h2>
+            <p>No fake virtual desktop, no cloud account, no background bloat.</p>
+          </div>
+          <div class="features-grid">
+            <article class="card">
+              <h3>Persistent Wallpaper Layer</h3>
+              <p>
+                Fences stay anchored behind open windows and remain visible when you press Win+D. Double-click empty
+                wallpaper to hide or show everything instantly.
+              </p>
+            </article>
+            <article class="card">
+              <h3>Native Icons &amp; Shell Menus</h3>
+              <p>
+                Extracts crisp Windows shell icons directly from your system and keeps full right-click context menus,
+                including installed third-party shell extensions.
+              </p>
+            </article>
+            <article class="card">
+              <h3>App Fences, Folders &amp; Tabs</h3>
+              <p>
+                Group shortcuts, mirror real folders like Downloads or Documents, pin quick items, or Shift-drag one
+                fence header onto another to merge them into tabs.
+              </p>
+            </article>
+            <article class="card">
+              <h3>Peek, Privacy &amp; 4K–8K Displays</h3>
+              <p>
+                Bring fences above open apps with a global hotkey, blur names during screen sharing, and arrange
+                independent layouts across high-DPI multi-monitor setups.
+              </p>
+            </article>
+            <article class="card">
+              <h3>Preview-First Auto-Sort</h3>
+              <p>
+                Tidy watched folders with top-down rules, folder structure presets, SHA-256 duplicate checks, and
+                large-file archiving. Moves or copies only — never deletes.
+              </p>
+            </article>
+            <article class="card">
+              <h3>Glass Controls &amp; Profiles</h3>
+              <p>
+                Tune opacity (0–100%), wallpaper blur, corner radius, borders, per-fence overrides, and auto-saving
+                profiles stored atomically in AppData with JSON backups.
+              </p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section class="block" id="shortcuts">
+        <div class="wrap">
+          <div class="section-head">
+            <h2>Shortcuts</h2>
+            <p>Fast keyboard and mouse controls directly on the desktop.</p>
+          </div>
+          <div class="shortcuts-grid">
+            <div class="shortcut"><span>Show Desktop (Canopy stays visible)</span><kbd>Win + D</kbd></div>
+            <div class="shortcut"><span>Peek fences above open apps</span><kbd>Alt + Shift + Space</kbd></div>
+            <div class="shortcut"><span>Quick Hide / Show all fences</span><kbd>Double-click wallpaper</kbd></div>
+            <div class="shortcut"><span>Draw a new fence rectangle</span><kbd>Right-click &amp; drag</kbd></div>
+            <div class="shortcut"><span>Merge fence as a tab</span><kbd>Shift + drag header</kbd></div>
+            <div class="shortcut"><span>Rename selected item</span><kbd>F2</kbd></div>
+            <div class="shortcut"><span>Cut, copy, and paste</span><kbd>Ctrl + X / C / V</kbd></div>
+            <div class="shortcut"><span>Recycle file / remove shortcut</span><kbd>Delete</kbd></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="block" id="install">
+        <div class="wrap">
+          <div class="section-head">
+            <h2>Install &amp; Requirements</h2>
+            <p>Runs locally on Windows 10 and 11 with no telemetry or sign-in.</p>
+          </div>
+          <div class="install-grid">
+            <div class="card">
+              <h3>Quick start</h3>
+              <ul class="install-list">
+                <li>Download and run <code>Canopy_0.1.0_x64-setup.exe</code> from GitHub Releases.</li>
+                <li>Canopy launches quietly to your desktop and system tray.</li>
+                <li>Left-click the tray icon to open the Manager; quit anytime to restore native desktop icons.</li>
+              </ul>
+            </div>
+            <div class="card">
+              <h3>Normal vs. Administrator mode</h3>
+              <ul class="install-list">
+                <li><strong>Normal (default):</strong> Explorer drag-and-drop works seamlessly; prompts UAC only for protected Public Desktop edits.</li>
+                <li><strong>Administrator (optional):</strong> Toggle in Settings to skip UAC prompts via Task Scheduler.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <div class="wrap foot-row">
+        <span>Canopy &middot; Built with Tauri v2, Rust, React, and TypeScript.</span>
+        <div class="foot-links">
+          <a href="https://github.com/eect13/canopy/releases/latest">Releases</a>
+          <a href="https://github.com/eect13/canopy">Source</a>
+          <a href="https://github.com/eect13/canopy/issues">Issues</a>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

@@ -1,0 +1,1 @@
+{"default":{"identifier":"default","description":"Canopy companion and desktop panel windows","local":true,"windows":["main","board-*"],"permissions":["core:default","allow-canopy-commands"]}}
