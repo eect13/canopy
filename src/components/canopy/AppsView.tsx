@@ -1,5 +1,5 @@
 import { useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
-import { Trash2 } from "lucide-react";
+import { ChevronDown, Trash2 } from "lucide-react";
 import { iconGridGapClass, iconGridStyle, iconLabelClass } from "@/lib/canopy/format";
 import { isRecycleBinTarget, useRecycleBinInfo } from "@/lib/canopy/recycleBin";
 import { moveGridSelection, toggleSelect } from "@/lib/canopy/selection";
@@ -10,6 +10,7 @@ import type { AppShortcut, Place, SortKey } from "@/lib/canopy/types";
 import { emptyRecycleBin, launchApp, openMainWindow, openRecycleBin, revealInExplorer, runAsAdmin, runningInWindowsApp, showFileProperties, showShellContextMenu, type ShellMenuExtraItem } from "@/lib/canopy/windows";
 import { AppIconTile } from "./AppIconTile";
 import { ContextMenu, type ContextMenuItem } from "./ContextMenu";
+import { scrollFadeMaskStyle, useScrollOverflow } from "./useScrollOverflow";
 
 export function AppsView({ place, onOpenPicker }: { place: Place; onOpenPicker: () => void }) {
   const apps = place.apps ?? [];
@@ -27,7 +28,12 @@ export function AppsView({ place, onOpenPicker }: { place: Place; onOpenPicker: 
   const [ctxMenu, setCtxMenu] = useState<{ x: number; y: number; app: AppShortcut } | null>(null);
   const [bgMenu, setBgMenu] = useState<{ x: number; y: number } | null>(null);
   const dragged = useRef(false);
+  const scrollRef = useRef<HTMLDivElement>(null);
   const gridRef = useRef<HTMLDivElement>(null);
+  const appsOverflow = useScrollOverflow(
+    scrollRef,
+    `${apps.length}:${iconSize}:${appearance.gridDensity}:${place.w}:${place.h}:${query}`,
+  );
   const isWindows = runningInWindowsApp();
   const binInfo = useRecycleBinInfo();
   const getOtherAppFences = () => {
@@ -374,6 +380,7 @@ export function AppsView({ place, onOpenPicker }: { place: Place; onOpenPicker: 
 
   return (
     <div
+      ref={scrollRef}
       tabIndex={-1}
       onKeyDown={onGridKeyDown}
       onClick={(event) => {
@@ -389,7 +396,8 @@ export function AppsView({ place, onOpenPicker }: { place: Place; onOpenPicker: 
         setCtxMenu(null);
         setBgMenu({ x: event.clientX, y: event.clientY });
       }}
-      className="canopy-scroll min-h-0 flex-1 overflow-auto px-2.5 pt-1 pb-2.5 outline-none"
+      className="canopy-scroll canopy-scroll-gutter min-h-0 flex-1 overflow-y-auto overflow-x-hidden pl-2 pr-2.5 pt-1.5 pb-6 outline-none"
+      style={scrollFadeMaskStyle(appsOverflow.top, appsOverflow.bottom)}
     >
       {shown.length === 0 ? (
         <div className="flex flex-col items-start gap-2 px-2 py-3 text-xs text-muted">
@@ -548,6 +556,14 @@ export function AppsView({ place, onOpenPicker }: { place: Place; onOpenPicker: 
               </div>
             );
           })}
+        </div>
+      )}
+
+      {appsOverflow.bottom && (
+        <div className="pointer-events-none absolute inset-x-0 bottom-1 z-20 flex justify-center" aria-hidden="true">
+          <span className="grid size-4 place-items-center rounded-full border border-white/12 bg-bg/75 text-fg/70 shadow-sm">
+            <ChevronDown className="size-3" />
+          </span>
         </div>
       )}
 

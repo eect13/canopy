@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
-import { ArrowUp, ExternalLink, RefreshCw } from "lucide-react";
+import { ArrowUp, ChevronDown, ExternalLink, RefreshCw } from "lucide-react";
 import { guessAppStyle } from "@/lib/canopy/appsCatalog";
 import { getWindowsFolders, openPath, pickFolder, readFolder, revealInExplorer, runAsAdmin, runningInWindowsApp, showFileProperties, showShellContextMenu, type DiskEntry, type ShellMenuExtraItem } from "@/lib/canopy/windows";
 import { insertId } from "@/lib/canopy/layout";
@@ -12,6 +12,7 @@ import { iconClass, iconGridGapClass, iconGridStyle, iconLabelClass } from "@/li
 import { listDir, nodeById, pathOf, pathSegments } from "@/lib/canopy/vfs";
 import { ContextMenu, type ContextMenuItem } from "./ContextMenu";
 import { FileIcon } from "./FileIcon";
+import { scrollFadeMaskStyle, useScrollOverflow } from "./useScrollOverflow";
 
 function DiskPortal({ place }: { place: Place }) {
   const [entries, setEntries] = useState<DiskEntry[] | null>(null);
@@ -45,23 +46,44 @@ function DiskPortal({ place }: { place: Place }) {
   const diskGridRef = useRef<HTMLDivElement>(null);
   const renameInputRef = useRef<HTMLInputElement>(null);
   const createInputRef = useRef<HTMLInputElement>(null);
+  const diskOverflow = useScrollOverflow(
+    diskGridRef,
+    `${entries?.length ?? -1}:${place.view}:${iconSize}:${appearance.gridDensity}:${place.w}:${place.h}:${query}`,
+  );
 
   useEffect(() => {
     let cancel = false;
+    let settled = false;
     setError("");
-    readFolder(place.location).then(
-      (rows) => {
-        if (!cancel) setEntries(rows);
-      },
-      (err: unknown) => {
-        if (!cancel) {
-          setEntries(null);
-          setError(err instanceof Error ? err.message : "Could not read that folder.");
-        }
-      },
-    );
+    const loadOnce = () =>
+      readFolder(place.location).then(
+        (rows) => {
+          settled = true;
+          if (!cancel) setEntries(rows);
+        },
+        (err: unknown) => {
+          settled = true;
+          if (!cancel) {
+            setEntries(null);
+            setError(err instanceof Error ? err.message : "Could not read that folder.");
+          }
+        },
+      );
+    void loadOnce();
+    const retryTimer = window.setTimeout(() => {
+      if (!cancel && !settled) void loadOnce();
+    }, 3500);
+    const timeoutTimer = window.setTimeout(() => {
+      if (!cancel && !settled) {
+        settled = true;
+        setEntries(null);
+        setError("Folder took too long to load.");
+      }
+    }, 8000);
     return () => {
       cancel = true;
+      window.clearTimeout(retryTimer);
+      window.clearTimeout(timeoutTimer);
     };
   }, [place.location, diskVersion, refreshTick]);
 
@@ -344,6 +366,13 @@ function DiskPortal({ place }: { place: Place }) {
           </button>
           <button
             type="button"
+            onClick={() => setRefreshTick((tick) => tick + 1)}
+            className="rounded-md border border-line bg-bg/60 px-2.5 py-1 text-[11px] text-fg hover:bg-fg/10"
+          >
+            Retry
+          </button>
+          <button
+            type="button"
             onClick={() => {
               void getWindowsFolders().then((f) => {
                 if (!f) return;
@@ -375,7 +404,7 @@ function DiskPortal({ place }: { place: Place }) {
     <div
       tabIndex={-1}
       onKeyDown={onPortalKeyDown}
-      className="flex min-h-0 flex-1 flex-col outline-none"
+      className="relative flex min-h-0 flex-1 flex-col outline-none"
     >
       {navStack.length > 0 && (
         <div className="flex h-7 shrink-0 items-center gap-1 border-t border-white/10 px-2">
@@ -458,10 +487,14 @@ function DiskPortal({ place }: { place: Place }) {
         ref={diskGridRef}
         className={
           place.view === "icons"
-            ? `canopy-scroll grid min-h-0 flex-1 content-start ${iconGridGapClass(appearance.gridDensity)} overflow-auto px-2 pb-2 pt-1`
-            : "canopy-scroll min-h-0 flex-1 overflow-auto px-1 pb-2 pt-1"
+            ? `canopy-scroll canopy-scroll-gutter grid min-h-0 flex-1 content-start ${iconGridGapClass(appearance.gridDensity)} overflow-y-auto overflow-x-hidden pl-2 pr-2.5 pt-1.5 pb-6`
+            : "canopy-scroll canopy-scroll-gutter min-h-0 flex-1 overflow-y-auto overflow-x-hidden pl-1.5 pr-2 pt-1 pb-6"
         }
-        style={place.view === "icons" ? iconGridStyle(iconSize, appearance.gridDensity) : undefined}
+        style={
+          place.view === "icons"
+            ? { ...iconGridStyle(iconSize, appearance.gridDensity), ...scrollFadeMaskStyle(diskOverflow.top, diskOverflow.bottom) }
+            : scrollFadeMaskStyle(diskOverflow.top, diskOverflow.bottom)
+        }
         onClick={(event) => {
           if (event.target === event.currentTarget) {
             setSelectedPaths([]);
@@ -564,6 +597,7 @@ function DiskPortal({ place }: { place: Place }) {
               <button
                 type="button"
                 aria-pressed={selected}
+                title={entry.name.replace(/\.(lnk|url)$/i, "")}
                 className={
                   (place.view === "icons"
                     ? "flex w-full flex-col items-center gap-1 rounded-lg px-1 py-2 text-center text-xs hover:bg-fg/10 focus-visible:outline-2 focus-visible:outline-accent"
@@ -687,6 +721,14 @@ function DiskPortal({ place }: { place: Place }) {
           );
         })}
       </div>
+
+      {diskOverflow.bottom && (
+        <div className="pointer-events-none absolute inset-x-0 bottom-1 z-20 flex justify-center" aria-hidden="true">
+          <span className="grid size-4 place-items-center rounded-full border border-white/12 bg-bg/75 text-fg/70 shadow-sm">
+            <ChevronDown className="size-3" />
+          </span>
+        </div>
+      )}
 
       {selectedPaths.length > 1 && (
         <div className="pointer-events-auto sticky bottom-1 mx-auto my-1 flex w-fit items-center gap-2 rounded-full border border-line bg-bg/92 px-3 py-1 text-[11px] text-fg shadow-lg backdrop-blur-md">
@@ -942,6 +984,10 @@ function VirtualPortal({ place }: { place: Place }) {
   const [ctxMenu, setCtxMenu] = useState<{ x: number; y: number; entryId: string; name: string; kind: "file" | "dir" } | null>(null);
   const dragged = useRef(false);
   const gridRef = useRef<HTMLDivElement>(null);
+  const virtualOverflow = useScrollOverflow(
+    gridRef,
+    `${shown.length}:${place.view}:${iconSize}:${appearance.gridDensity}:${place.w}:${place.h}:${query}`,
+  );
   const segments = cwd ? pathSegments(nodes, cwd.id) : [];
   const rootIdx = root ? segments.findIndex((seg) => seg.id === root.id) : -1;
   const breadcrumbs = rootIdx >= 0 ? segments.slice(rootIdx) : segments;
@@ -1065,7 +1111,7 @@ function VirtualPortal({ place }: { place: Place }) {
   }
 
   return (
-    <div tabIndex={-1} onKeyDown={onVirtualKeyDown} className="flex min-h-0 flex-1 flex-col outline-none">
+    <div tabIndex={-1} onKeyDown={onVirtualKeyDown} className="relative flex min-h-0 flex-1 flex-col outline-none">
       {parentSeg && (
         <div className="flex h-7 shrink-0 items-center gap-1 border-t border-white/10 px-2">
           <button
@@ -1096,10 +1142,14 @@ function VirtualPortal({ place }: { place: Place }) {
         ref={gridRef}
         className={
           place.view === "icons"
-            ? `canopy-scroll grid min-h-0 flex-1 content-start overflow-auto px-2 pb-2 ${iconGridGapClass(appearance.gridDensity)}`
-            : "canopy-scroll min-h-0 flex-1 overflow-auto px-1 pb-2"
+            ? `canopy-scroll canopy-scroll-gutter grid min-h-0 flex-1 content-start overflow-y-auto overflow-x-hidden pl-2 pr-2.5 pt-1.5 pb-6 ${iconGridGapClass(appearance.gridDensity)}`
+            : "canopy-scroll canopy-scroll-gutter min-h-0 flex-1 overflow-y-auto overflow-x-hidden pl-1.5 pr-2 pt-1 pb-6"
         }
-        style={place.view === "icons" ? iconGridStyle(iconSize, appearance.gridDensity) : undefined}
+        style={
+          place.view === "icons"
+            ? { ...iconGridStyle(iconSize, appearance.gridDensity), ...scrollFadeMaskStyle(virtualOverflow.top, virtualOverflow.bottom) }
+            : scrollFadeMaskStyle(virtualOverflow.top, virtualOverflow.bottom)
+        }
         onClick={(event) => {
           if (event.target === event.currentTarget) {
             setSelectedIds([]);
@@ -1122,6 +1172,7 @@ function VirtualPortal({ place }: { place: Place }) {
               <button
                 type="button"
                 aria-pressed={isSelected}
+                title={entry.name}
                 className={
                   (place.view === "icons"
                     ? "flex w-full flex-col items-center gap-1 rounded-lg px-1 py-2 text-center text-xs hover:bg-fg/10 focus-visible:outline-2 focus-visible:outline-accent"
@@ -1178,6 +1229,13 @@ function VirtualPortal({ place }: { place: Place }) {
           );
         })}
       </div>
+      {virtualOverflow.bottom && (
+        <div className="pointer-events-none absolute inset-x-0 bottom-1 z-20 flex justify-center" aria-hidden="true">
+          <span className="grid size-4 place-items-center rounded-full border border-white/12 bg-bg/75 text-fg/70 shadow-sm">
+            <ChevronDown className="size-3" />
+          </span>
+        </div>
+      )}
       {selectedIds.length > 1 && (
         <div className="pointer-events-auto sticky bottom-1 mx-auto my-1 flex w-fit items-center gap-2 rounded-full border border-line bg-bg/92 px-3 py-1 text-[11px] text-fg shadow-lg backdrop-blur-md">
           <span className="font-medium text-accent">{selectedIds.length} selected</span>

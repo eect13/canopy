@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { FolderPlus, LayoutGrid, Lock, Magnet, Pin, Smartphone, Unlock } from "lucide-react";
 import { useCanopy } from "@/lib/canopy/store";
-import { hideMainWindow, runningInWindowsApp } from "@/lib/canopy/windows";
+import type { WindowsWallpaperInfo } from "@/lib/canopy/types";
+import { getWindowsWallpaper, hideMainWindow, listenTauriEvent, runningInWindowsApp } from "@/lib/canopy/windows";
 import { Desk } from "./Desk";
 import { DisplaySwitcher } from "./DisplaySwitcher";
 
@@ -18,7 +19,29 @@ export function DesktopPreviewView() {
   const lockLayout = useCanopy((state) => state.lockLayout);
   const [zoom, setZoom] = useState<ZoomMode>("fit");
   const [fitScale, setFitScale] = useState(1);
+  const [winWallpaper, setWinWallpaper] = useState<WindowsWallpaperInfo | null>(null);
   const viewportRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!isWindows) return;
+    let cancel = false;
+    void getWindowsWallpaper(false).then((info) => {
+      if (!cancel) setWinWallpaper(info);
+    });
+    let unsub: (() => void) | null = null;
+    void listenTauriEvent<void>("canopy:wallpaper-changed", () => {
+      void getWindowsWallpaper(true).then((info) => {
+        if (!cancel) setWinWallpaper(info);
+      });
+    }).then((fn) => {
+      if (cancel) fn();
+      else unsub = fn;
+    });
+    return () => {
+      cancel = true;
+      unsub?.();
+    };
+  }, [isWindows]);
 
   useEffect(() => {
     const el = viewportRef.current;
@@ -109,7 +132,9 @@ export function DesktopPreviewView() {
                 key={p.id}
                 type="button"
                 className={
-                  (p.id === pageId ? "bg-fg text-bg " : "text-muted hover:bg-surface-2 hover:text-fg ") +
+                  (p.id === pageId
+                    ? "bg-surface-2 text-fg ring-1 ring-white/15 "
+                    : "text-muted hover:bg-surface-2/60 hover:text-fg ") +
                   "h-7 rounded-md px-2.5 text-xs font-medium"
                 }
                 onClick={() => useCanopy.getState().setPage(p.id)}
@@ -136,7 +161,9 @@ export function DesktopPreviewView() {
                 aria-pressed={zoom === opt.value}
                 onClick={() => setZoom(opt.value)}
                 className={
-                  (zoom === opt.value ? "bg-fg text-bg " : "text-muted hover:text-fg ") +
+                  (zoom === opt.value
+                    ? "bg-surface-2 text-fg ring-1 ring-white/15 "
+                    : "text-muted hover:text-fg ") +
                   "h-6 rounded-sm px-2 text-[11px] font-medium"
                 }
               >
@@ -187,7 +214,7 @@ export function DesktopPreviewView() {
         }
       >
         <div className="relative shrink-0 overflow-hidden rounded-lg shadow-xl">
-          <Desk showPages={false} scale={effectiveScale} />
+          <Desk showPages={false} scale={effectiveScale} previewWallpaper={winWallpaper} />
           {!isWindows && peekMode && (
             <div
               aria-hidden="true"

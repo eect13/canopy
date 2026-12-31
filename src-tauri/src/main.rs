@@ -1760,14 +1760,25 @@ struct DesktopBoardSpec {
     h: f64,
 }
 
+static SYNC_BOARDS_LOCK: std::sync::OnceLock<Mutex<()>> = std::sync::OnceLock::new();
+
 #[tauri::command]
 async fn sync_desktop_boards(
     app: tauri::AppHandle,
     boards: Vec<DesktopBoardSpec>,
     peek: bool,
 ) -> Result<usize, String> {
+    let _guard = SYNC_BOARDS_LOCK
+        .get_or_init(|| Mutex::new(()))
+        .lock()
+        .map_err(|_| "Desktop board sync lock poisoned.".to_string())?;
     PEEK_ACTIVE.store(peek, Ordering::Relaxed);
-    let keep: HashSet<String> = boards.iter().map(|b| format!("board-{}", b.id)).collect();
+    let mut seen_ids: HashSet<String> = HashSet::new();
+    let unique_boards: Vec<DesktopBoardSpec> = boards
+        .into_iter()
+        .filter(|b| seen_ids.insert(b.id.clone()))
+        .collect();
+    let keep: HashSet<String> = unique_boards.iter().map(|b| format!("board-{}", b.id)).collect();
     for (label, win) in app.webview_windows() {
         if label.starts_with("board-") && !keep.contains(&label) {
             #[cfg(windows)]
@@ -1784,7 +1795,7 @@ async fn sync_desktop_boards(
     let monitors = app.available_monitors().unwrap_or_default();
     let mut claimed: HashSet<usize> = HashSet::new();
     let mut active = 0usize;
-    for (idx, spec) in boards.into_iter().enumerate() {
+    for (idx, spec) in unique_boards.into_iter().enumerate() {
         let label = format!("board-{}", spec.id);
         let fallback_w = spec.w.max(640.0);
         let fallback_h = spec.h.max(480.0);
@@ -2213,6 +2224,22 @@ fn get_windows_folders() -> WindowsFolders {
     }
 }
 
+fn friendly_monitor_name(raw: Option<&str>, idx: usize, total: usize) -> String {
+    let trimmed = raw.unwrap_or("").trim();
+    let upper = trimmed.to_ascii_uppercase();
+    let is_gdi_device = upper.starts_with("\\\\.\\DISPLAY")
+        || (upper.starts_with("DISPLAY") && upper[7..].chars().all(|c| c.is_ascii_digit()));
+    if trimmed.is_empty() || is_gdi_device {
+        if total <= 1 {
+            "Primary Display".to_string()
+        } else {
+            format!("Display {}", idx + 1)
+        }
+    } else {
+        trimmed.to_string()
+    }
+}
+
 #[tauri::command]
 fn list_monitors(window: tauri::Window) -> Result<Vec<MonitorInfo>, String> {
     let primary_name = window
@@ -2226,6 +2253,7 @@ fn list_monitors(window: tauri::Window) -> Result<Vec<MonitorInfo>, String> {
         .flatten()
         .map(|m| (m.position().x, m.position().y));
     let monitors = window.available_monitors().map_err(|err| err.to_string())?;
+    let total = monitors.len();
     let mut out: Vec<MonitorInfo> = monitors
         .into_iter()
         .enumerate()
@@ -2238,10 +2266,7 @@ fn list_monitors(window: tauri::Window) -> Result<Vec<MonitorInfo>, String> {
             let y = ((wa.position.y as f64) / scale).round() as i32;
             let pos = monitor.position();
             let raw_name = monitor.name().map(|n| n.trim().to_string());
-            let name = raw_name
-                .clone()
-                .filter(|n| !n.is_empty())
-                .unwrap_or_else(|| format!("Display {}", idx + 1));
+            let name = friendly_monitor_name(raw_name.as_deref(), idx, total);
             let is_primary = match (&primary_name, &primary_pos) {
                 (Some(pn), _) if raw_name.as_deref() == Some(pn.as_str()) => true,
                 (_, Some((px, py))) => pos.x == *px && pos.y == *py,
@@ -4214,5 +4239,15 @@ mod tests {
     fn shutdown_flag_and_wake_message_are_distinct() {
         assert_ne!(super::WM_CANOPY_SHOW_MAIN, super::WM_CANOPY_REANCHOR);
         assert!(!super::SHUTTING_DOWN.load(std::sync::atomic::Ordering::Relaxed));
+    }
+
+    #[test]
+    fn friendly_monitor_name_cleans_gdi_device_strings() {
+        assert_eq!(super::friendly_monitor_name(Some(r"\\.\DISPLAY6"), 0, 1), "Primary Display");
+        assert_eq!(super::friendly_monitor_name(Some("DISPLAY1"), 0, 2), "Display 1");
+        assert_eq!(super::friendly_monitor_name(Some(r"\\.\display2"), 1, 2), "Display 2");
+        assert_eq!(super::friendly_monitor_name(Some(""), 0, 1), "Primary Display");
+        assert_eq!(super::friendly_monitor_name(None, 1, 2), "Display 2");
+        assert_eq!(super::friendly_monitor_name(Some("Studio Monitor"), 0, 1), "Studio Monitor");
     }
 }

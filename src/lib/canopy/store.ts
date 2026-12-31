@@ -469,6 +469,14 @@ function isPersisted(value: unknown): value is Persisted {
   return Array.isArray(data.pages) && data.pages.length > 0 && Array.isArray(data.nodes) && !!data.organizer;
 }
 
+function cleanDisplayName(raw: unknown, index: number, total: number): string {
+  const trimmed = typeof raw === "string" ? raw.trim() : "";
+  if (!trimmed || /^(?:\\\\\.\\)?DISPLAY\d+$/i.test(trimmed)) {
+    return total <= 1 ? "Primary Display" : `Display ${index + 1}`;
+  }
+  return trimmed;
+}
+
 function normalizeDisplays(displays: Display[]): Display[] {
   const source = displays.length > 0 ? displays : seedDisplays();
   let nextX = 0;
@@ -482,7 +490,7 @@ function normalizeDisplays(displays: Display[]): Display[] {
     nextX = Math.max(nextX, x + width);
     return {
       id: typeof d.id === "string" && d.id.trim() ? d.id : `display-${index + 1}`,
-      name: typeof d.name === "string" && d.name.trim() ? d.name : `Display ${index + 1}`,
+      name: cleanDisplayName(d.name, index, source.length),
       width,
       height,
       x,
@@ -1328,7 +1336,7 @@ export const useCanopy = create<CanopyState>((set, get) => ({
     const existing = state.displays;
     const displays: Display[] = monitors.map((m, idx) => ({
       id: existing[idx]?.id ?? `display-${idx + 1}`,
-      name: m.name,
+      name: cleanDisplayName(m.name, idx, monitors.length),
       width: m.width,
       height: m.height,
       x: m.x,

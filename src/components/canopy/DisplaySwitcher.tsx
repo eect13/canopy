@@ -25,14 +25,14 @@ export function DisplaySwitcher({ compact = false }: { compact?: boolean }) {
             onClick={() => useCanopy.getState().setDisplay(display.id)}
             className={
               (active
-                ? "bg-fg text-bg "
+                ? "border border-accent/45 bg-accent/14 text-fg "
                 : "border border-line bg-bg text-muted hover:bg-surface-2 hover:text-fg ") +
               (compact ? "h-7 px-2.5 text-[11px] " : "h-8 px-3 text-xs ") +
               "inline-flex items-center gap-1.5 rounded-full font-medium transition-colors focus-visible:outline-2 focus-visible:outline-accent"
             }
           >
-            <Monitor className={compact ? "size-3 shrink-0" : "size-3.5 shrink-0"} />
-            <span className="max-w-28 truncate">{single ? display.name : `${idx + 1}. ${display.name}`}</span>
+            <Monitor className={(compact ? "size-3 shrink-0 " : "size-3.5 shrink-0 ") + (active ? "text-accent" : "")} />
+            <span className="max-w-36 truncate">{single ? display.name : `${idx + 1}. ${display.name}`}</span>
             {display.primary && !single && <Star className="size-2.5 shrink-0 fill-current opacity-80" aria-label="Primary" />}
             <span className={active ? "opacity-75" : "text-muted"}>
               {single ? `${display.width}×${display.height}` : count}

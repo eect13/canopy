@@ -126,7 +126,9 @@ export function PanelsView({ onOpenPreview }: { onOpenPreview: () => void }) {
               key={p.id}
               type="button"
               className={
-                (p.id === pageId ? "bg-fg text-bg " : "border border-line text-muted hover:bg-surface-2 hover:text-fg ") +
+                (p.id === pageId
+                  ? "bg-surface-2 text-fg ring-1 ring-white/15 "
+                  : "border border-line text-muted hover:bg-surface-2/60 hover:text-fg ") +
                 "h-8 rounded-full px-3 text-xs font-medium focus-visible:outline-2 focus-visible:outline-accent"
               }
               onClick={() => useCanopy.getState().setPage(p.id)}

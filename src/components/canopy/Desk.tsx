@@ -18,6 +18,7 @@ export function Desk({
   liveDesktop = false,
   displayIdOverride,
   liveWallpaper = null,
+  previewWallpaper = null,
   onRefreshWallpaper,
 }: {
   showPages: boolean;
@@ -25,13 +26,18 @@ export function Desk({
   liveDesktop?: boolean;
   displayIdOverride?: string;
   liveWallpaper?: WindowsWallpaperInfo | null;
+  previewWallpaper?: WindowsWallpaperInfo | null;
   onRefreshWallpaper?: () => void;
 }) {
   const pages = useCanopy((state) => state.pages);
   const pageId = useCanopy((state) => state.pageId);
   const page = pages.find((item) => item.id === pageId) ?? pages[0];
   const targetDisplayId = useCanopy((state) => displayIdOverride ?? state.displayId);
-  const display = useCanopy((state) => state.displays.find((item) => item.id === targetDisplayId) ?? state.displays[0]);
+  const display = useCanopy((state) => {
+    const match = state.displays.find((item) => item.id === targetDisplayId);
+    if (match) return match;
+    return liveDesktop && displayIdOverride ? null : state.displays[0] ?? null;
+  });
   const displayCount = useCanopy((state) => state.displays.length);
   const wallpaper = useCanopy((state) => state.wallpaper);
   const hidden = useCanopy((state) => state.hiddenDisplayIds.includes(targetDisplayId));
@@ -497,8 +503,36 @@ export function Desk({
       >
         {!liveDesktop && (
           <div
-            className={"workspace-wallpaper absolute left-0 top-0 " + (wallpaper === "photo" ? "workspace-wallpaper-photo" : "workspace-wallpaper-plain")}
-            style={{ width: Math.max(display.width, right), height: Math.max(display.height, bottom) }}
+            className={
+              "workspace-wallpaper absolute left-0 top-0 " +
+              (previewWallpaper
+                ? ""
+                : wallpaper === "photo"
+                  ? "workspace-wallpaper-photo"
+                  : "workspace-wallpaper-plain")
+            }
+            style={{
+              width: Math.max(display.width, right),
+              height: Math.max(display.height, bottom),
+              ...(previewWallpaper
+                ? previewWallpaper.dataUrl
+                  ? {
+                      backgroundColor: previewWallpaper.backgroundColor,
+                      backgroundImage: `url("${previewWallpaper.dataUrl}")`,
+                      backgroundSize:
+                        previewWallpaper.fit === "fit"
+                          ? "contain"
+                          : previewWallpaper.fit === "stretch"
+                            ? "100% 100%"
+                            : previewWallpaper.fit === "center" || previewWallpaper.fit === "tile"
+                              ? "auto"
+                              : "cover",
+                      backgroundRepeat: previewWallpaper.fit === "tile" ? "repeat" : "no-repeat",
+                      backgroundPosition: previewWallpaper.fit === "tile" ? "top left" : "center",
+                    }
+                  : { backgroundColor: previewWallpaper.backgroundColor }
+                : {}),
+            }}
           />
         )}
         <div className={liveDesktop ? "relative h-full w-full p-3" : "relative p-3"} style={liveDesktop ? undefined : { minHeight: bottom, minWidth: right }}>

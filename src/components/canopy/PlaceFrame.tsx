@@ -419,7 +419,7 @@ export const PlaceFrame = memo(function PlaceFrame({
       data-place-kind={place.kind}
       aria-label={place.title}
       className={
-        "place absolute flex flex-col overflow-hidden transition-[opacity,box-shadow] duration-200 " +
+        "place group/place absolute flex flex-col overflow-hidden transition-[opacity,box-shadow] duration-200 " +
         borderClass +
         shadowClass +
         (place.collapsed ? "place-peek " : "") +
@@ -1169,7 +1169,7 @@ export const PlaceFrame = memo(function PlaceFrame({
           <button
             type="button"
             aria-label="Resize panel"
-            className="absolute z-30 right-0 bottom-0 grid size-6 cursor-nwse-resize place-items-end p-1.5 opacity-40 transition-opacity hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-accent"
+            className="absolute z-30 right-0 bottom-0 grid size-6 cursor-nwse-resize place-items-end p-1.5 opacity-0 transition-opacity group-hover/place:opacity-65 hover:!opacity-100 focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-accent"
             onPointerDown={(event) => onResizePointerDown(event, "se")}
           >
             <span className="block size-2 rounded-br-[2px] border-r-2 border-b-2 border-fg/45" aria-hidden="true" />

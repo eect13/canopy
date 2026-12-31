@@ -19,6 +19,7 @@ export function DesktopBoard({ displayId }: { displayId: string }) {
       (state.appearance.blurPx > 0 || state.pages.some((p) => p.places.some((pl) => (pl.blurPx ?? 0) > 0))),
   );
   const [liveWallpaper, setLiveWallpaper] = useState<WindowsWallpaperInfo | null>(null);
+  const [hydrated, setHydrated] = useState(false);
   const [toastText, setToastText] = useState("");
   const [toastVisible, setToastVisible] = useState(false);
   const lastFocusRefreshRef = useRef(0);
@@ -106,8 +107,13 @@ export function DesktopBoard({ displayId }: { displayId: string }) {
   }, [status]);
 
   useEffect(() => {
-    void useCanopy.getState().hydrateAsync();
     let cancelled = false;
+    void useCanopy
+      .getState()
+      .hydrateAsync()
+      .finally(() => {
+        if (!cancelled) setHydrated(true);
+      });
     const unsubs: Array<() => void> = [];
     const add = (promise: Promise<() => void>) => {
       void promise.then((fn) => {
@@ -162,13 +168,15 @@ export function DesktopBoard({ displayId }: { displayId: string }) {
 
   return (
     <div className="relative h-dvh w-screen overflow-hidden bg-transparent">
-      <Desk
-        showPages
-        liveDesktop
-        displayIdOverride={displayId}
-        liveWallpaper={liveWallpaper}
-        onRefreshWallpaper={() => void refreshWallpaper(true)}
-      />
+      {hydrated && (
+        <Desk
+          showPages
+          liveDesktop
+          displayIdOverride={displayId}
+          liveWallpaper={liveWallpaper}
+          onRefreshWallpaper={() => void refreshWallpaper(true)}
+        />
+      )}
       {toastText && (
         <div
           role="status"

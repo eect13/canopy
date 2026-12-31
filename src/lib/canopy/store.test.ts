@@ -936,3 +936,21 @@ test("restoreSnapshot preserves profiles and snapshots, previewSummary stays iso
   assert.equal(useCanopy.getState().nodes.some((n) => n.id === addedDir.id), false);
   assert.equal(useCanopy.getState().nodes.some((n) => n.name === "inside.txt"), false);
 });
+
+test("normalizePersisted cleans raw Windows GDI display names", () => {
+  const single = normalizePersisted({
+    ...useCanopy.getState(),
+    displays: [{ id: "display-1", name: "\\\\.\\DISPLAY6", width: 3072, height: 1680, x: 0, y: 0, primary: true, scale: 1.25 }],
+  });
+  assert.equal(single.displays[0]?.name, "Primary Display");
+
+  const multi = normalizePersisted({
+    ...useCanopy.getState(),
+    displays: [
+      { id: "display-1", name: "\\\\.\\DISPLAY1", width: 1920, height: 1080, x: 0, y: 0, primary: true, scale: 1 },
+      { id: "display-2", name: "DISPLAY2", width: 1920, height: 1080, x: 1920, y: 0, primary: false, scale: 1 },
+    ],
+  });
+  assert.equal(multi.displays[0]?.name, "Display 1");
+  assert.equal(multi.displays[1]?.name, "Display 2");
+});

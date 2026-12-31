@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
-import { FileText, GripVertical, X } from "lucide-react";
+import { ChevronDown, FileText, GripVertical, X } from "lucide-react";
 import { insertId, orderedShelfItems } from "@/lib/canopy/layout";
 import { effectiveSortDir, sortArrow } from "@/lib/canopy/sort";
 import { useEntryStats } from "@/lib/canopy/statCache";
@@ -10,6 +10,7 @@ import { nodeById, pathOf } from "@/lib/canopy/vfs";
 import { openPath, revealInExplorer, runAsAdmin, runningInWindowsApp, showFileProperties, showShellContextMenu } from "@/lib/canopy/windows";
 import { ContextMenu, type ContextMenuItem } from "./ContextMenu";
 import { FileIcon } from "./FileIcon";
+import { scrollFadeMaskStyle, useScrollOverflow } from "./useScrollOverflow";
 
 export function ShelfView({ place }: { place: Place }) {
   const nodes = useCanopy((state) => state.nodes);
@@ -27,6 +28,11 @@ export function ShelfView({ place }: { place: Place }) {
   const [ctxMenu, setCtxMenu] = useState<{ x: number; y: number; item: ShelfItem } | null>(null);
   const [bgMenu, setBgMenu] = useState<{ x: number; y: number } | null>(null);
   const renameInputRef = useRef<HTMLInputElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const shelfOverflow = useScrollOverflow(
+    scrollRef,
+    `${place.items.length}:${place.view}:${iconSize}:${appearance.gridDensity}:${place.w}:${place.h}:${query}`,
+  );
 
   useEffect(() => {
     if (!renaming) return;
@@ -143,7 +149,9 @@ export function ShelfView({ place }: { place: Place }) {
         setCtxMenu(null);
         setBgMenu({ x: event.clientX, y: event.clientY });
       }}
-      className="canopy-scroll min-h-0 flex-1 overflow-auto px-2 pb-2 outline-none"
+      ref={scrollRef}
+      className="canopy-scroll canopy-scroll-gutter min-h-0 flex-1 overflow-y-auto overflow-x-hidden pl-2 pr-2.5 pt-1.5 pb-6 outline-none"
+      style={scrollFadeMaskStyle(shelfOverflow.top, shelfOverflow.bottom)}
     >
       {ordered.length === 0 && (
         <div className="flex flex-col items-start gap-2 px-1 py-2 text-xs text-muted">
@@ -211,6 +219,7 @@ export function ShelfView({ place }: { place: Place }) {
               <div key={item.id} data-entry-id={item.id} className={(overId === item.id ? "rounded-lg bg-accent/15 " : "") + "group relative"}>
                 <button
                   type="button"
+                  title={item.name}
                   className={
                     (place.view === "icons"
                       ? "flex w-full flex-col items-center gap-1 rounded-lg px-1 py-2 text-center text-xs hover:bg-fg/10 focus-visible:outline-2 focus-visible:outline-accent"
@@ -314,6 +323,7 @@ export function ShelfView({ place }: { place: Place }) {
             <div key={item.id} data-entry-id={item.id} className={(overId === item.id ? "rounded-lg bg-accent/15 " : "") + "group relative"}>
               <button
                 type="button"
+                title={label}
                 className={
                   place.view === "icons"
                     ? "flex w-full flex-col items-center gap-1 rounded-lg px-1 py-2 text-center text-xs hover:bg-fg/10 focus-visible:outline-2 focus-visible:outline-accent"
@@ -346,6 +356,13 @@ export function ShelfView({ place }: { place: Place }) {
           );
         })}
       </div>
+      {shelfOverflow.bottom && (
+        <div className="pointer-events-none absolute inset-x-0 bottom-1 z-20 flex justify-center" aria-hidden="true">
+          <span className="grid size-4 place-items-center rounded-full border border-white/12 bg-bg/75 text-fg/70 shadow-sm">
+            <ChevronDown className="size-3" />
+          </span>
+        </div>
+      )}
       {ctxMenu && (
         <ContextMenu
           x={ctxMenu.x}

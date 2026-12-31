@@ -76,12 +76,16 @@
 
   .canopy-scroll {
     scrollbar-width: thin;
-    scrollbar-color: rgb(255 255 255 / 16%) transparent;
+    scrollbar-color: rgb(255 255 255 / 12%) transparent;
+  }
+
+  .canopy-scroll-gutter {
+    scrollbar-gutter: stable;
   }
 
   .canopy-scroll::-webkit-scrollbar {
-    width: 6px;
-    height: 6px;
+    width: 5px;
+    height: 5px;
   }
 
   .canopy-scroll::-webkit-scrollbar-track {
@@ -89,7 +93,7 @@
   }
 
   .canopy-scroll::-webkit-scrollbar-thumb {
-    background: rgb(255 255 255 / 14%);
+    background: rgb(255 255 255 / 12%);
     border-radius: 9999px;
   }
 
@@ -98,7 +102,7 @@
   }
 
   .canopy-scroll::-webkit-scrollbar-thumb:hover {
-    background: rgb(255 255 255 / 45%);
+    background: rgb(255 255 255 / 46%);
   }
 
   html[data-performance="true"] *,

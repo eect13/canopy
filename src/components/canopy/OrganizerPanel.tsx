@@ -179,7 +179,9 @@ export function OrganizerPanel() {
                 role="tab"
                 aria-selected={tab === id}
                 className={
-                  (tab === id ? "bg-fg text-bg " : "border border-line bg-surface text-muted hover:bg-surface-2 hover:text-fg ") +
+                  (tab === id
+                    ? "bg-surface-2 text-fg ring-1 ring-white/15 "
+                    : "border border-line bg-surface text-muted hover:bg-surface-2/60 hover:text-fg ") +
                   "h-8 flex-1 rounded-full px-3 text-xs font-medium focus-visible:outline-2 focus-visible:outline-accent"
                 }
                 onClick={() => setTab(id)}
